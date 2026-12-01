@@ -308,19 +308,33 @@ if(LOGONOMIC_CLI_ADDON_RECIPE_TESTS)
     get_target_property(_membership_sdk_source logonomic_cli_addon_sdk::sdk SOURCE_DIR)
     get_filename_component(_membership_toml_source "${kimi_toml_source}" ABSOLUTE
         BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+    if(NOT EXISTS "${_membership_toml_source}/CMakeLists.txt" OR
+       IS_DIRECTORY "${_membership_toml_source}/CMakeLists.txt" OR
+       NOT EXISTS "${_membership_toml_source}/LICENSE" OR
+       IS_DIRECTORY "${_membership_toml_source}/LICENSE")
+        message(FATAL_ERROR "Selected toml++ source is incomplete for the package membership test.")
+    endif()
     add_test(NAME kimi_package_membership
-        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/package_membership_tests.py"
+        COMMAND "${Python3_EXECUTABLE}" "${_membership_sdk_source}/cmake/package_membership_tests.py"
             "--source=${CMAKE_CURRENT_SOURCE_DIR}" "--sdk=${_membership_sdk_source}"
-            "--tomlplusplus-source=${_membership_toml_source}"
-            "--observation-source=${kimi_observation_source}"
-            "--dispatch-source=${kimi_dispatch_source}"
-            "--vnm-cmake-source=${kimi_vnm_cmake_source}"
-            "--observation-prefix=${vnm_filesystem_observation_DIR}"
-            "--dispatch-prefix=${vnm_qt_dispatch_DIR}"
-            "--qtbase-source=${KIMI_QTBASE_SOURCE}"
-            "--runtime-notices=${KIMI_RUNTIME_NOTICES_DIRECTORY}"
-            "--linux-runtime-material=${KIMI_LINUX_RUNTIME_MATERIAL}"
-            "--patchelf=${KIMI_PATCHELF_EXECUTABLE}"
+            --require-queued-build --check-qt-runtime --check-staged-repair
+            "--cmake-definition=KIMI_TOMLPLUSPLUS_SOURCE=${_membership_toml_source}"
+            "--cmake-definition=KIMI_OBSERVATION_SOURCE=${kimi_observation_source}"
+            "--cmake-definition=FETCHCONTENT_SOURCE_DIR_VNM_QT_DISPATCH=${kimi_dispatch_source}"
+            "--cmake-definition=FETCHCONTENT_SOURCE_DIR_VNM_CMAKE=${kimi_vnm_cmake_source}"
+            "--cmake-definition=vnm_filesystem_observation_DIR=${vnm_filesystem_observation_DIR}"
+            "--cmake-definition=vnm_qt_dispatch_DIR=${vnm_qt_dispatch_DIR}"
+            "--cmake-definition=KIMI_QTBASE_SOURCE=${KIMI_QTBASE_SOURCE}"
+            "--cmake-definition=KIMI_RUNTIME_NOTICES_DIRECTORY=${KIMI_RUNTIME_NOTICES_DIRECTORY}"
+            "--cmake-definition=KIMI_LINUX_RUNTIME_MATERIAL=${KIMI_LINUX_RUNTIME_MATERIAL}"
+            "--cmake-definition=KIMI_PATCHELF_EXECUTABLE=${KIMI_PATCHELF_EXECUTABLE}"
+            "--protected-input=${_membership_toml_source}"
+            "--protected-input=${kimi_observation_source}"
+            "--protected-input=${kimi_dispatch_source}"
+            "--protected-input=${kimi_vnm_cmake_source}"
+            "--protected-input=${KIMI_QTBASE_SOURCE}"
+            "--protected-input=${KIMI_RUNTIME_NOTICES_DIRECTORY}"
+            "--protected-input=${KIMI_LINUX_RUNTIME_MATERIAL}"
             "--cmake=${CMAKE_COMMAND}" "--target=kimi_package" "--package-id=logonomic.cli.kimi"
             "--generator=${CMAKE_GENERATOR}" "--config=$<CONFIG>" "--build-type=${CMAKE_BUILD_TYPE}"
             "--generator-platform=${CMAKE_GENERATOR_PLATFORM}" "--toolset=${CMAKE_GENERATOR_TOOLSET}"
