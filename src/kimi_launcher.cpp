@@ -1,5 +1,7 @@
 #include "kimi_launcher.h"
 #include "kimi_json.h"
+
+#include <logonomic_cli_addon/launcher_utilities.h>
 #include <logonomic_cli_addon/limits.h>
 #include <logonomic_cli_addon/package_source.h>
 #include <logonomic_cli_addon/sha256.h>
@@ -312,24 +314,9 @@ std::optional<std::string> verified_program(const addon::Launcher_request& launc
         if (!output_version || !error_version || (!output_version->empty() && !error_version->empty() &&
             *output_version != *error_version)) return std::nullopt;
         const auto version = output_version->empty() ? *error_version : *output_version;
-        if (version.empty()) return std::nullopt;
-        auto remaining = std::string_view(version).substr(0, version.find_first_of("-+"));
-        bool greater = false;
-        for (const std::string_view minimum : {"0", "39", "1"}) {
-            const auto dot = remaining.find('.');
-            const auto component = remaining.substr(0, dot);
-            if (component.size() != minimum.size()) {
-                if (component.size() < minimum.size()) return std::nullopt;
-                greater = true; break;
-            }
-            if (component != minimum) {
-                if (component < minimum) return std::nullopt;
-                greater = true; break;
-            }
-            if (dot != std::string_view::npos) remaining.remove_prefix(dot + 1);
+        if (!addon::version_is_at_least(version, 0, 39, 1)) {
+            return std::nullopt;
         }
-        const auto suffix = version.find_first_of("-+");
-        if (!greater && suffix != std::string::npos && version[suffix] == '-') return std::nullopt;
     }
     const auto result = path_string(*program);
     {
