@@ -191,6 +191,7 @@ int main()
         {addon::k_authoring_session_capability_id, addon::k_authoring_session_version},
         {addon::k_authoring_availability_capability_id, addon::k_authoring_availability_version},
         {addon::k_delegated_model_selection_capability_id, addon::k_delegated_model_selection_version},
+        {addon::k_model_state_capability_id, addon::k_model_state_version},
         {"interactive-resume", 2}, {"interactive-resume", 3}, {"interactive-resume", 4},
         {"quota", 2}, {"quota-failure", 1}, {"lifecycle-events", 2},
         {"helper-ingress", 2}, {"coordination-delivery", 1},
