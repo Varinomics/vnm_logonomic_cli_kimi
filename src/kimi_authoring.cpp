@@ -64,9 +64,9 @@ void prepare_authoring(addon::Invocation_context& invocation)
     result.profile_storage = context.profile_storage;
     result.account_context = context.account_context;
 #ifdef _WIN32
-    result.process.executable = "adapter/kimi_helper.exe";
+    result.process.executable = "helpers/kimi_helper.exe";
 #else
-    result.process.executable = "adapter/kimi_helper";
+    result.process.executable = "helpers/kimi_helper";
 #endif
     result.process.argv = {"--authoring-print", *program};
     result.process.argv.insert(result.process.argv.end(), words.begin() + 1, words.end());

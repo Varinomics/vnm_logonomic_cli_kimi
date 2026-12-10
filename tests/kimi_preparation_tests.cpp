@@ -425,11 +425,11 @@ void profile_selector_consistency()
 #endif
 }
 
-std::string three_hook_configuration()
+std::string legacy_three_hook_configuration()
 {
-    // Frozen profile syntax preceding the permission-hook addition, from
-    // 7bc7f64b245a57d9f394ec36262b722c66300ab9. updated_config would repair the
-    // exact upgrade condition under test before preparation could inspect it.
+    // Frozen profile syntax from 7bc7f64b245a57d9f394ec36262b722c66300ab9,
+    // preceding the permission hooks and the helpers/ package layout.
+    // Keep its old command as an upgrade input for managed configuration.
 #ifdef _WIN32
     const std::string command = R"toml(command = "powershell.exe -NoLogo -NoProfile -NonInteractive -Command \"if ($env:LOGONOMIC_PROVIDER_HELPERS_DIR) { & (Join-Path (Split-Path -LiteralPath $env:LOGONOMIC_PROVIDER_HELPERS_DIR) 'adapter/kimi_helper.exe') }\"")toml";
 #else
@@ -441,6 +441,12 @@ std::string three_hook_configuration()
         command + "\ntimeout = 13\n" +
         "\n# Logonomic managed Kimi hook: UserPromptSubmit\n[[hooks]]\nevent = \"UserPromptSubmit\"\n" +
         command + "\ntimeout = 23\n";
+}
+
+std::string three_hook_configuration()
+{
+    return kimi::hook_entry("SessionStart", 18) +
+        kimi::hook_entry("SessionEnd", 13) + kimi::hook_entry("UserPromptSubmit", 23);
 }
 
 void start_hook_validation()
@@ -474,10 +480,13 @@ void start_hook_validation()
         };
 
     const auto three_hooks = three_hook_configuration();
-    const auto start = three_hooks.substr(0, three_hooks.find("\n# Logonomic managed Kimi hook: SessionEnd"));
+    const auto start = kimi::hook_entry("SessionStart", 18);
     check({}, false, "a missing SessionStart hook must remain unavailable");
     check(start, true, "SessionStart admission does not depend on unrelated lifecycle hooks");
     check(three_hooks, true, "the installed three-hook profile must remain resumable");
+    const auto legacy = legacy_three_hook_configuration();
+    check(legacy, false, "a legacy helper path requires managed configuration repair");
+    check(kimi::updated_config(legacy), true, "managed configuration repairs the legacy helper path");
     check(kimi::updated_config(three_hooks), true, "complete managed installation must remain resumable");
     std::string crlf;
     for (const char character : start) {

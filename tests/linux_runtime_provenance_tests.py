@@ -58,7 +58,8 @@ class Linux_runtime_provenance(unittest.TestCase):
                 '"provenance/linux-runtime.json"] == triples[-4:]\n'
                 'entries = []\n'
                 'for row in report["files"]:\n'
-                '    resource = {"kind": "executable", "origin": "package"}\n'
+                '    kind = "helper" if row["path"].startswith("helpers/") else "executable"\n'
+                '    resource = {"kind": kind, "origin": "package"}\n'
                 '    if row["owner"] == "supplied-runtime":\n'
                 '        resource.update(origin="third-party", provenance="provenance/linux-runtime.json")\n'
                 '    entries.append({"path": row["path"], "sha256": row["sha256"], "resource": resource})\n'
@@ -71,6 +72,8 @@ class Linux_runtime_provenance(unittest.TestCase):
                 "qt_runtime_directory": (source / "cmake").as_posix(), "qt_recipe_directory": root.as_posix(),
                 "qt_extra_copies": (root / "LICENSE").as_posix() + "|notices/tomlplusplus-LICENSE.txt",
                 "qt_executables": ";".join((root / name).as_posix() for name in programs),
+                "qt_executable_relatives": ";".join(
+                    ("adapter/" if name == "kimi_adapter" else "helpers/") + name for name in programs),
                 "patchelf_executable": patchelf.as_posix(),
                 "linux_runtime_deployer": wrapper.as_posix(), "Python3_EXECUTABLE": Path(sys.executable).as_posix(),
                 "qt_package_indexer": f"{Path(sys.executable).as_posix()};{indexer.as_posix()}",
