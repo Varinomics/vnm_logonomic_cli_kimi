@@ -64,7 +64,7 @@ endfunction()
 
 set(kimi_provider_sources
     src/kimi_accounts.cpp src/kimi_usage.cpp src/kimi_usage_correction.cpp
-    src/kimi_acp.cpp src/kimi_authoring.cpp src/kimi_config.cpp src/kimi_execution_context.cpp src/kimi_guidance.cpp
+    src/kimi_acp.cpp src/kimi_authoring.cpp src/kimi_chat.cpp src/kimi_config.cpp src/kimi_execution_context.cpp src/kimi_guidance.cpp
     src/kimi_interactions.cpp src/kimi_launcher.cpp src/kimi_observer.cpp src/kimi_preparation.cpp
     src/kimi_quota.cpp src/kimi_quota_direct.cpp src/kimi_resume.cpp
     src/kimi_wire.cpp src/kimi_wire_record.cpp)
@@ -110,6 +110,7 @@ set(KIMI_LINUX_RUNTIME_MATERIAL "" CACHE FILEPATH
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     find_program(KIMI_PATCHELF_EXECUTABLE patchelf REQUIRED)
 endif()
+get_target_property(kimi_sdk_source logonomic_cli_addon_sdk::sdk SOURCE_DIR)
 logonomic_cli_addon_add_qt_package(kimi_package logonomic.cli.kimi KIMI_PACKAGE_DIRECTORY
     ADAPTER kimi_adapter
     HELPERS kimi_helper kimi_launch_bridge kimi_quota_probe
@@ -119,6 +120,7 @@ logonomic_cli_addon_add_qt_package(kimi_package logonomic.cli.kimi KIMI_PACKAGE_
     PATCHELF "${KIMI_PATCHELF_EXECUTABLE}"
     EXTRA_FILES
         LICENSE notices/LICENSE
+        "${kimi_sdk_source}/runtime/session_chat_native_endpoint.mjs" assets/session_chat_native_endpoint.mjs
         "${kimi_toml_source}/LICENSE" notices/tomlplusplus-LICENSE.txt
     OUT_RUNTIME_CHECK KIMI_RUNTIME_CHECK
     OUT_QTBASE_SOURCE KIMI_QTBASE_SOURCE
@@ -170,6 +172,18 @@ target_link_libraries(kimi_preparation_tests PRIVATE
 kimi_target(kimi_preparation_tests)
 add_test(NAME kimi_preparation_tests COMMAND kimi_preparation_tests)
 set_tests_properties(kimi_preparation_tests PROPERTIES TIMEOUT 120)
+add_executable(kimi_chat_preparation_tests tests/kimi_chat_tests.cpp)
+target_link_libraries(kimi_chat_preparation_tests PRIVATE kimi_provider logonomic_cli_addon_sdk::test_support)
+kimi_target(kimi_chat_preparation_tests)
+add_test(NAME kimi_chat_preparation COMMAND kimi_chat_preparation_tests)
+find_program(KIMI_NODE_EXECUTABLE NAMES node REQUIRED)
+add_executable(kimi_chat_host_tests "${kimi_sdk_source}/tests/support/native_chat_host.cpp")
+kimi_target(kimi_chat_host_tests)
+add_dependencies(kimi_chat_host_tests kimi_package)
+add_test(NAME kimi_chat_native COMMAND "${KIMI_NODE_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/chat_native_tests.mjs" "${KIMI_PACKAGE_DIRECTORY}"
+    "${kimi_sdk_source}" "$<TARGET_FILE:kimi_chat_host_tests>" "${KIMI_PLATFORM}")
+set_tests_properties(kimi_chat_preparation kimi_chat_native PROPERTIES TIMEOUT 60 LABELS "cli-addon;provider-contract")
 add_executable(kimi_resume_tests tests/kimi_resume_tests.cpp)
 target_link_libraries(kimi_resume_tests PRIVATE
     kimi_provider logonomic_cli_addon_sdk::test_support)
@@ -273,7 +287,7 @@ if(WIN32)
     endif()
     # These executables run from the build tree, outside the assembled package.
     # Clean copied-package qualification supplies its own runtime environment.
-    set_tests_properties(kimi_observer_tests kimi_preparation_tests kimi_resume_tests kimi_resume_packaged_tests
+    set_tests_properties(kimi_observer_tests kimi_preparation_tests kimi_chat_preparation kimi_chat_native kimi_resume_tests kimi_resume_packaged_tests
         kimi_contract_tests kimi_permission_tests
         kimi_quota_startup_tests kimi_quota_output_tests
         kimi_usage_tests kimi_usage_correction_tests ${KIMI_USAGE_CACHE_PHASE_TESTS} kimi_acp_causal_tests kimi_quota_direct_tests
@@ -347,3 +361,4 @@ target_compile_definitions(kimi_error_boundary_tests PRIVATE LOGONOMIC_CLI_ADDON
 target_link_libraries(kimi_error_boundary_tests PRIVATE kimi_provider logonomic_cli_addon_sdk::test_support)
 kimi_target(kimi_error_boundary_tests)
 add_test(NAME kimi_error_boundary_tests COMMAND kimi_error_boundary_tests)
+

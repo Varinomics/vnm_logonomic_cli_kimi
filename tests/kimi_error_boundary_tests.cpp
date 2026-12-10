@@ -45,7 +45,8 @@ bool failure_diagnostic(
     context.m_request.capability = {addon::k_attention_kind_capability_id, addon::k_attention_kind_version};
     context.m_request.operation = addon::k_classify_event_operation;
     context.m_request.payload = addon::encode_classify_event_request(request);
-    invoke(context, observer);
+    kimi::Chat_provider chat;
+    invoke(context, observer, chat);
     const auto diagnostic = addon::decode_provider_event_diagnostic(context.m_message);
     const bool valid = context.m_status == addon::Result_status::FAILED &&
         context.m_reason == "invalid_provider_event" && diagnostic &&
@@ -64,7 +65,8 @@ int main()
     logonomic::cli_addon::test::Sentinel_exception_context context;
     auto service = std::make_shared<vnm::filesystem_observation::Service>();
     kimi::Lifecycle_observer observer(service, {});
-    invoke(context, observer);
+    kimi::Chat_provider chat;
+    invoke(context, observer, chat);
     if (context.m_status != addon::Result_status::FAILED ||
         context.m_reason != "kimi_operation_failed" ||
         context.m_message.find("private-exception-sentinel") != std::string::npos)
@@ -134,3 +136,4 @@ int main()
     }
     return 0;
 }
+

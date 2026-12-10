@@ -1,0 +1,5 @@
+{
+  "capability_id": "managed-assets",
+  "version": 1,
+  "payload": {"assets": ["assets/kimi-chat.mjs", "assets/session_chat_native_endpoint.mjs"]}
+}

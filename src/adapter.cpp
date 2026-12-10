@@ -1,6 +1,7 @@
 #include "kimi_acp.h"
 #include "kimi_accounts.h"
 #include "kimi_authoring.h"
+#include "kimi_chat.h"
 #include "kimi_config.h"
 #include "kimi_json.h"
 #include "kimi_launcher.h"
@@ -67,13 +68,15 @@ void launcher(addon::Invocation_context& context)
     else context.reject_unknown_operation();
 }
 
-void invoke(addon::Invocation_context& context, kimi::Lifecycle_observer& observer)
+void invoke(addon::Invocation_context& context, kimi::Lifecycle_observer& observer, kimi::Chat_provider& chat)
 {
     try {
         if (context.cancel_requested()) { context.fail(addon::Result_status::CANCELLED, "cancelled"); return; }
         const auto& request = context.request();
         const auto& capability = request.capability.capability_id;
         if (capability == "launcher-discovery") launcher(context);
+        else
+        if (capability == "session-chat") chat.handle(context);
         else
         if (capability == "accounts") kimi::handle_accounts(context);
         else
@@ -188,6 +191,7 @@ int main()
         {"presentation", 1}, {"launcher-discovery", 1}, {"profile-storage", 1},
         {"lifecycle-correlation-lifetime", 1}, {"execution-context", 1},
         {"launch-preparation", 3}, {"structured-session", 3}, {"delegated-session", 3},
+        {"managed-assets", 1}, {"session-chat", 2},
         {addon::k_authoring_session_capability_id, addon::k_authoring_session_version},
         {addon::k_authoring_availability_capability_id, addon::k_authoring_availability_version},
         {addon::k_delegated_model_selection_capability_id, addon::k_delegated_model_selection_version},
@@ -203,7 +207,9 @@ int main()
     };
     const auto observation_service = std::make_shared<vnm::filesystem_observation::Service>();
     kimi::Lifecycle_observer observer(observation_service, {});
+    kimi::Chat_provider chat;
     addon::Adapter_runtime runtime(std::move(options));
-    runtime.set_invoke_handler([&](auto& context) { invoke(context, observer); });
+    runtime.set_invoke_handler([&](auto& context) { invoke(context, observer, chat); });
     return runtime.run();
 }
+

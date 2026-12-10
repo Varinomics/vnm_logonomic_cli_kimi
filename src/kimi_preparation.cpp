@@ -1,6 +1,7 @@
 #include "kimi_preparation.h"
 #include "kimi_acp.h"
 #include "kimi_accounts.h"
+#include "kimi_chat.h"
 #include "kimi_config.h"
 #include "kimi_json.h"
 #include "kimi_launcher.h"
@@ -67,6 +68,7 @@ void prepare_launch(addon::Invocation_context& context)
     patch.account_context = request->account_context;
     patch.disposition = addon::Launch_disposition{true, true, true};
     patch.apply_managed_configuration = true;
+    prepare_chat(*request, patch, context);
     context.succeed(addon::encode_launch_patch(patch, 3));
 }
 
@@ -213,3 +215,4 @@ void handle_preparation(addon::Invocation_context& context)
 }
 
 } // namespace kimi
+
