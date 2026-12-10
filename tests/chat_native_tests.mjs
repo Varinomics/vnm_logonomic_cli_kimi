@@ -184,17 +184,58 @@ try {
         host = await package_host(driver, package_directory, platform);
         const target = chat_target(registration_file, platform, directory, ["kimi", "web", "--port", "0", "--json"]);
         target.binding = { directory: dirname(registration_file) };
-        assert.deepEqual((await host.invoke("session-chat", 2, "list", { target, cursor: "", limit: 32 })).candidates,
+        assert.deepEqual((await host.invoke("session-chat", 2, "list", { ...target, cursor: "", limit: 32 })).candidates,
             [{ id: "owned-session", title: "Explicit Kimi chat" }]);
         const stream_id = nonce();
-        const opened = await host.invoke("session-chat", 2, "open", { target, subscription_id: stream_id, conversation_id: "owned-session" });
+        const opened = await host.invoke("session-chat", 2, "open", { ...target, subscription_id: stream_id, conversation_id: "owned-session" });
         assert.equal(opened.available, true);
         const view = chat_view(host, stream_id);
         await view.observe();
         assert([...view.records.values()].some(record => record.kind === "markdown" && record.text.includes("```mermaid")));
         assert([...view.records.values()].some(record => record.turn_id === failed_turn.turn_id && record.state === "failed" &&
             record.role === "system" && record.text === native_error.message), "header-only failure crosses the packaged adapter/SDK host");
-        assert.equal((await host.invoke("session-chat", 2, "submit", { stream_id, operation_id: nonce(), inputs: [{ kind: "text", text: "through packaged adapter" }] })).disposition, "accepted");
+        const packaged_prompt_id = nonce();
+        const submitted = await host.invoke("session-chat", 2, "submit", { stream_id,
+            operation_id: packaged_prompt_id, inputs: [{ kind: "text", text: "through packaged adapter" }] });
+        assert.deepEqual(submitted, { disposition: "accepted", receipt: packaged_prompt_id, data: { status: "running" } });
+        const packaged_turn = { ...turn("packaged-turn"), ordinal: 4 };
+        fixture.emit({ type: "turn.started", turn: packaged_turn });
+        fixture.emit({ type: "item.started", turn_id: packaged_turn.turn_id,
+            item: item("packaged-tool", "tool_call", { name: "Bash", status: "running", stage: "awaiting_approval",
+                input: { command: "native operation" }, started_at: new Date().toISOString() }) });
+        fixture.emit({ ...approval, interaction_id: "packaged-approval", tool_call_id: "packaged-tool" });
+        do { await view.observe(); } while (!view.requests.has("packaged-approval"));
+        const approved = await host.invoke("session-chat", 2, "respond", { stream_id, operation_id: nonce(),
+            request_id: "packaged-approval", revision: view.requests.get("packaged-approval").revision,
+            kind: "answer", response: { decision: "approved" } });
+        assert.equal(approved.disposition, "accepted");
+        assert.equal(approved.data.outcome, "approved");
+        assert(Number.isFinite(Date.parse(approved.data.ended_at)));
+        assert.equal(approved.receipt, `packaged-approval:${approved.data.ended_at}`);
+        assert.deepEqual(fixture.requests.at(-1).body, { kind: "approval", decision: "approved" });
+        fixture.emit({ type: "item.ended", turn_id: packaged_turn.turn_id,
+            item: item("packaged-tool", "tool_call", { name: "Bash", input: { command: "native operation" },
+                output: "packaged native result", started_at: new Date().toISOString() }) });
+        fixture.emit({ type: "item.started", turn_id: packaged_turn.turn_id,
+            item: item("packaged-question-tool", "tool_call", { name: "AskUserQuestion", status: "running",
+                input: { questions }, started_at: new Date().toISOString() }) });
+        fixture.emit({ type: "interaction", interaction_id: "packaged-question", kind: "question", status: "pending",
+            tool_call_id: "packaged-question-tool", request: { questions } });
+        do { await view.observe(); } while (!view.requests.has("packaged-question"));
+        const answered = await host.invoke("session-chat", 2, "respond", { stream_id, operation_id: nonce(),
+            request_id: "packaged-question", revision: view.requests.get("packaged-question").revision,
+            kind: "answer", response: { q0: { selected: ["second"], other: "native other" }, q1: { selected: "one" } } });
+        assert.equal(answered.disposition, "accepted");
+        assert.equal(answered.data.outcome, "answered");
+        assert(Number.isFinite(Date.parse(answered.data.ended_at)));
+        assert.equal(answered.receipt, `packaged-question:${answered.data.ended_at}`);
+        assert.deepEqual(fixture.requests.at(-1).body, { kind: "question", answers: {
+            q_native: { kind: "multi_with_other", option_ids: ["second"], other_text: "native other" },
+            q_single: { kind: "single", option_id: "one" } } });
+        fixture.emit({ type: "item.ended", turn_id: packaged_turn.turn_id,
+            item: item("packaged-question-tool", "tool_call", { name: "AskUserQuestion", input: { questions },
+                output: "native question answered", started_at: new Date().toISOString() }) });
+        fixture.emit({ type: "turn.ended", turn: { ...packaged_turn, status: "ended", outcome: "completed" } });
         await host.invoke("session-chat", 2, "close", { stream_id });
         await host.close();
         host = undefined;

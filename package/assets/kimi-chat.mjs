@@ -358,7 +358,7 @@ export async function start_kimi_chat({ child, registration_file, cwd, output = 
         if (result.data?.prompt_id !== payload.operation_id || !["running", "queued"].includes(result.data?.status)) {
             return { disposition: "uncertain", reason: "kimi_kap_prompt_receipt_invalid" };
         }
-        return { disposition: "accepted", receipt: result.data.prompt_id, output: { status: result.data.status } };
+        return { disposition: "accepted", receipt: result.data.prompt_id, data: { status: result.data.status } };
     }
 
     async function respond(projection, payload, operation)
@@ -396,7 +396,7 @@ export async function start_kimi_chat({ child, registration_file, cwd, output = 
                 publish();
             }
             return { disposition: "accepted", receipt: `${payload.request_id}:${result.data.ended_at}`,
-                output: { outcome: result.data.outcome, ended_at: result.data.ended_at } };
+                data: { outcome: result.data.outcome, ended_at: result.data.ended_at } };
         }
         finally { pending_claims.delete(payload.request_id); }
     }

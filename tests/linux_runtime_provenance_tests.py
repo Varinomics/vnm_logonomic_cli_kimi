@@ -71,6 +71,8 @@ class Linux_runtime_provenance(unittest.TestCase):
                 "CMAKE_CURRENT_BINARY_DIR": root.as_posix(), "CMAKE_SYSTEM_NAME": "Linux",
                 "qt_runtime_directory": (source / "cmake").as_posix(), "qt_recipe_directory": root.as_posix(),
                 "qt_extra_copies": (root / "LICENSE").as_posix() + "|notices/tomlplusplus-LICENSE.txt",
+                "qt_covered_modules": "Core",
+                "qt_notice_inputs": (source / "package/notices/license.txt").as_posix(),
                 "qt_executables": ";".join((root / name).as_posix() for name in programs),
                 "qt_executable_relatives": ";".join(
                     ("adapter/" if name == "kimi_adapter" else "helpers/") + name for name in programs),
@@ -105,6 +107,7 @@ class Linux_runtime_provenance(unittest.TestCase):
             report = json.loads((package / "provenance/linux-runtime.json").read_text())
             self.assertEqual(sum(row["owner"] == "controlled" for row in report["files"]), 4)
             self.assertEqual(sum(row["owner"] == "supplied-runtime" for row in report["files"]), 1)
+            self.assertIn("Supplier license", (package / "notices/runtime.txt").read_text())
             index = package / "package.files.json"
             stamp, contents = index.stat().st_mtime_ns, index.read_bytes()
             result = subprocess.run([CMAKE, "-P", str(driver)], capture_output=True, text=True)

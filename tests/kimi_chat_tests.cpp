@@ -92,7 +92,8 @@ void explicit_launch(const char* executable)
         require(result->set.empty() && result->unset.empty() && result->working_directory == addon::Working_directory_patch::INHERIT &&
             result->account_context && result->account_context->adapter_account_key == request.account_context->adapter_account_key &&
             result->account_context->profile_path == profile, "account, cwd and effective environment remain caller-owned");
-        require(addon::validate_launch_patch(*result, request.declared_assets, {}, &failure), "prepared chat satisfies shared launch policy");
+        require(addon::validate_launch_patch(*result, request.declared_assets, request.declared_assets, &failure),
+            "prepared chat satisfies shared launch policy with its admitted indexed assets");
         if (!expected) { require(!result->argv, "unsupported or ordinary launcher remains unchanged"); return; }
         require(result->argv && result->argv->size() == arguments.size() + 4 &&
             result->argv->at(0) == addon::path_to_utf8(node) && result->argv->at(1) == "{{asset:assets/kimi-chat.mjs}}" &&

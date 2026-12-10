@@ -119,7 +119,11 @@ void prepare_chat(const addon::Prepare_request& request, addon::Launch_patch& pa
     binding.set("directory", addon::Json_value(addon::path_to_utf8(directory)));
     candidate.session_chat = addon::Session_chat_preparation{true, std::move(binding), {}};
     addon::Contract_failure failure;
-    if (context.cancel_requested() || !addon::validate_launch_patch(candidate, request.declared_assets, {}, &failure)) {
+    // The request carries the host-admitted managed assets. The host checks
+    // its custody index again before materializing the proposed argv.
+    if (context.cancel_requested() ||
+        !addon::validate_launch_patch(candidate, request.declared_assets, request.declared_assets, &failure))
+    {
         fs::remove(directory, error);
         patch.session_chat->reason = "kimi_chat_launch_invalid";
         return;
