@@ -202,6 +202,7 @@ function pending_requests(pending, projection)
 {
     return [...pending.values()].map(event => {
         const request = { id: event.interaction_id, revision: 1, kind: event.kind === "approval" ? "approval" : "form",
+            message_id: "", record_id: "",
             title: event.kind === "approval" ? event.request.tool_name : "Kimi question",
             prompt: event.kind === "approval" ? event.request.action : event.request.questions.map(item => item.question).join("\n"),
             response_available: true, data: {} };
@@ -274,9 +275,11 @@ export async function start_kimi_chat({ child, registration_file, cwd, output = 
     const ready = new Promise((resolve, reject) => { resolve_ready = resolve; reject_ready = reject; });
     ready.catch(() => {});
     const is_ready = () => !reason && subscribed && history && agent !== undefined;
-    const state = () => ({ features, history_complete: history, history_coverage: history_more ? "retained_window" : "complete",
+    const readiness = () => ({ features,
         input_available: is_ready() && !agent.missing_model,
-        ...(!is_ready() || agent.missing_model ? { input_unavailable_reason: agent?.missing_model ? "kimi_native_model_missing" : "kimi_kap_not_ready" } : {}) });
+        ...(!is_ready() || agent.missing_model ? { input_reason: agent?.missing_model ? "kimi_native_model_missing" : "kimi_kap_not_ready" } : {}) });
+    const state = () => ({ ...readiness(), history_complete: history,
+        history_coverage: history_more ? "retained_window" : "complete" });
 
     function retire(value)
     {
@@ -544,7 +547,7 @@ export async function start_kimi_chat({ child, registration_file, cwd, output = 
                 catch { views.delete(projection); projection.close(); retire("kimi_kap_projection_unavailable");
                     return { result: { available: false, reason } }; }
                 return { result: { available: true, stream_id: payload.stream_id, conversation_id: session.id,
-                    title: session.title || "Kimi chat", ...state() },
+                    title: session.title || "Kimi chat", ...readiness() },
                 close: () => { views.delete(projection); projection.close(); },
                 read_resource: request => projection.read_resource(request),
                 submit, respond: (request, operation) => respond(projection, request, operation) };

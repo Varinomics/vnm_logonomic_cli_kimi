@@ -41,8 +41,16 @@ const open = async () => {
     const stream_id = nonce();
     const connection = await connect_native(registration_file, "chat-open", { stream_id, conversation_id: "owned-session" });
     sockets.push(connection.socket);
-    assert.equal((await connection.next()).result.available, true);
-    ingest(await connection.next());
+    const opened = (await connection.next()).result;
+    assert.equal(opened.available, true, JSON.stringify(opened));
+    // SDK open replies carry readiness; history belongs to observe batches.
+    assert.deepEqual(Object.keys(opened).sort(),
+        ["available", "conversation_id", "features", "input_available", "stream_id", "title"]);
+    assert.equal(opened.input_available, true, JSON.stringify(opened));
+    const initial = await connection.next();
+    assert.equal(initial.state.history_complete, true, JSON.stringify(initial.state));
+    assert.equal(initial.state.history_coverage, "complete", JSON.stringify(initial.state));
+    ingest(initial);
     return { ...connection, stream_id };
 };
 const until = async (watch, predicate) => {
@@ -184,13 +192,20 @@ try {
         host = await package_host(driver, package_directory, platform);
         const target = chat_target(registration_file, platform, directory, ["kimi", "web", "--port", "0", "--json"]);
         target.binding = { directory: dirname(registration_file) };
-        assert.deepEqual((await host.invoke("session-chat", 2, "list", { ...target, cursor: "", limit: 32 })).candidates,
-            [{ id: "owned-session", title: "Explicit Kimi chat" }]);
+        const listed = await host.invoke("session-chat", 2, "list", { ...target, cursor: "", limit: 32 });
+        assert.deepEqual(listed, { available: true,
+            candidates: [{ id: "owned-session", title: "Explicit Kimi chat" }], cursor: "", more: false });
         const stream_id = nonce();
         const opened = await host.invoke("session-chat", 2, "open", { ...target, subscription_id: stream_id, conversation_id: "owned-session" });
-        assert.equal(opened.available, true);
+        assert.equal(opened.available, true, JSON.stringify(opened));
+        assert.equal(opened.stream_id, stream_id, JSON.stringify(opened));
+        assert.equal(opened.conversation_id, "owned-session", JSON.stringify(opened));
+        assert.equal(opened.input_available, true, JSON.stringify(opened));
         const view = chat_view(host, stream_id);
-        await view.observe();
+        let batch;
+        do { batch = await view.observe(); } while (!view.records.has(failed_record.id));
+        assert.equal(batch.history_complete, true, JSON.stringify(batch));
+        assert.equal(batch.history_coverage, "complete", JSON.stringify(batch));
         assert([...view.records.values()].some(record => record.kind === "markdown" && record.text.includes("```mermaid")));
         assert([...view.records.values()].some(record => record.turn_id === failed_turn.turn_id && record.state === "failed" &&
             record.role === "system" && record.text === native_error.message), "header-only failure crosses the packaged adapter/SDK host");
@@ -205,10 +220,12 @@ try {
                 input: { command: "native operation" }, started_at: new Date().toISOString() }) });
         fixture.emit({ ...approval, interaction_id: "packaged-approval", tool_call_id: "packaged-tool" });
         do { await view.observe(); } while (!view.requests.has("packaged-approval"));
+        assert.equal(view.requests.get("packaged-approval").message_id, "");
+        assert.equal(view.requests.get("packaged-approval").record_id, "");
         const approved = await host.invoke("session-chat", 2, "respond", { stream_id, operation_id: nonce(),
             request_id: "packaged-approval", revision: view.requests.get("packaged-approval").revision,
             kind: "answer", response: { decision: "approved" } });
-        assert.equal(approved.disposition, "accepted");
+        assert.equal(approved.disposition, "accepted", JSON.stringify(approved));
         assert.equal(approved.data.outcome, "approved");
         assert(Number.isFinite(Date.parse(approved.data.ended_at)));
         assert.equal(approved.receipt, `packaged-approval:${approved.data.ended_at}`);
@@ -222,10 +239,12 @@ try {
         fixture.emit({ type: "interaction", interaction_id: "packaged-question", kind: "question", status: "pending",
             tool_call_id: "packaged-question-tool", request: { questions } });
         do { await view.observe(); } while (!view.requests.has("packaged-question"));
+        assert.equal(view.requests.get("packaged-question").message_id, "");
+        assert.equal(view.requests.get("packaged-question").record_id, "");
         const answered = await host.invoke("session-chat", 2, "respond", { stream_id, operation_id: nonce(),
             request_id: "packaged-question", revision: view.requests.get("packaged-question").revision,
             kind: "answer", response: { q0: { selected: ["second"], other: "native other" }, q1: { selected: "one" } } });
-        assert.equal(answered.disposition, "accepted");
+        assert.equal(answered.disposition, "accepted", JSON.stringify(answered));
         assert.equal(answered.data.outcome, "answered");
         assert(Number.isFinite(Date.parse(answered.data.ended_at)));
         assert.equal(answered.receipt, `packaged-question:${answered.data.ended_at}`);
